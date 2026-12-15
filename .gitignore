@@ -1,0 +1,59 @@
+# Unreal Engine generated & cache directories
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Platforms/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+Plugins/*/Saved/
+Plugins/*/DerivedDataCache/
+Plugins/*/Platforms/
+Plugins/Developer/RiderLink/
+Content/Collections/
+Content/Developers/
+
+# C# UBT plugin build outputs
+**/obj/
+**/bin/
+
+# Visual Studio / Rider / VSCode / Xcode generated files
+.vs/
+.idea/
+.vscode/
+.vsconfig
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcodeproj
+*.xcworkspace
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.DotSettings.user
+.p4ignore
+
+# Compiled binaries, debug symbols & temporary files
+# (Plugins/UnLua/.gitignore explicitly re-includes Source/ThirdParty/Lua libs)
+*.dll
+*.pdb
+*.lib
+*.exp
+*.obj
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+*.log
+*.tmp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
