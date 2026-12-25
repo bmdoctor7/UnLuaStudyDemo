@@ -16,13 +16,21 @@ ALuaReflectionLabActor::ALuaReflectionLabActor()
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	SetRootComponent(SceneRoot);
 
-	// Position camera so the 3D lab sits cleanly in the left viewport half (right side hosts Slate UI).
+	// Position camera so the full 3D lab sits cleanly in the left viewport area (right side hosts Slate UI).
 	LabCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("LabCamera"));
 	LabCamera->SetupAttachment(SceneRoot);
-	LabCamera->SetRelativeLocation(FVector(-240.0f, -440.0f, 520.0f));
-	const FVector LookTarget(120.0f, 40.0f, 30.0f);
-	LabCamera->SetRelativeRotation((LookTarget - LabCamera->GetRelativeLocation()).Rotation());
-	LabCamera->SetFieldOfView(50.0f);
+	const FVector LookTarget(165.0f, 35.0f, 20.0f);
+	const float YawRad = FMath::DegreesToRadians(-125.0f);
+	const float PitchRad = FMath::DegreesToRadians(46.0f);
+	const float Dist = 1220.0f;
+	const float HorizDist = Dist * FMath::Cos(PitchRad);
+	const FVector InitialCamLoc = LookTarget + FVector(
+		HorizDist * FMath::Cos(YawRad),
+		HorizDist * FMath::Sin(YawRad),
+		Dist * FMath::Sin(PitchRad));
+	LabCamera->SetRelativeLocation(InitialCamLoc);
+	LabCamera->SetRelativeRotation((LookTarget - InitialCamLoc).Rotation());
+	LabCamera->SetFieldOfView(54.0f);
 
 	KeyLight = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("KeyLight"));
 	KeyLight->SetupAttachment(SceneRoot);

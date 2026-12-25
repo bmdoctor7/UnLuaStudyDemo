@@ -3,43 +3,65 @@
 #include "LuaReflection/SLuaReflectionLabWidget.h"
 #include "LuaReflection/AstroBotState.h"
 #include "LuaReflection/LuaReflectionLabActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
+
+namespace LuaReflectionWidgetDefaults
+{
+	static const FVector DefaultFocusTarget(165.0f, 35.0f, 20.0f);
+	static constexpr float DefaultOrbitYaw = -125.0f;
+	static constexpr float DefaultOrbitPitch = 46.0f;
+	static constexpr float DefaultOrbitDistance = 1220.0f;
+	static constexpr float DefaultFOV = 54.0f;
+}
 
 void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 {
 	LabActor = InArgs._LabActor;
 
 	const FSlateBrush* WhiteBrush = FCoreStyle::Get().GetBrush("WhiteBrush");
-	const FLinearColor PanelBg(0.05f, 0.07f, 0.11f, 0.88f);
-	const FLinearColor CardBg(0.08f, 0.11f, 0.17f, 0.95f);
+	const FLinearColor PanelBg(0.05f, 0.07f, 0.11f, 0.86f);
+	const FLinearColor CardBg(0.08f, 0.11f, 0.17f, 0.94f);
 
 	ChildSlot
 	[
 		SNew(SOverlay)
-		.Visibility(EVisibility::SelfHitTestInvisible)
 
-		// Left-top telemetry HUD card (leaves 3D scene unobstructed below/around it)
+		// Slot 0: Full-screen transparent hit layer for 3D viewport Orbit/Pan/Zoom
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Fill)
+		.VAlign(VAlign_Fill)
+		[
+			SNew(SBorder)
+			.BorderImage(WhiteBrush)
+			.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.0f))
+			.Visibility(EVisibility::Visible)
+		]
+
+		// Slot 1: Compact left-top telemetry HUD card
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Left)
 		.VAlign(VAlign_Top)
-		.Padding(FMargin(18.0f, 18.0f, 0.0f, 0.0f))
+		.Padding(FMargin(14.0f, 14.0f, 0.0f, 0.0f))
 		[
 			SNew(SBox)
-			.WidthOverride(440.0f)
+			.WidthOverride(360.0f)
 			[
 				SNew(SBorder)
 				.BorderImage(WhiteBrush)
 				.BorderBackgroundColor(PanelBg)
-				.Padding(FMargin(16.0f))
+				.Padding(FMargin(12.0f))
 				[
 					SNew(SVerticalBox)
 
@@ -48,22 +70,22 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 					[
 						SNew(STextBlock)
 						.Text(FText::FromString(TEXT("UE 5.9 反射与 Lua 双向绑定实验室")))
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
 						.ColorAndOpacity(FLinearColor(0.35f, 0.85f, 1.0f))
 					]
 
 					+ SVerticalBox::Slot()
 					.AutoHeight()
-					.Padding(FMargin(0.0f, 6.0f, 0.0f, 10.0f))
+					.Padding(FMargin(0.0f, 5.0f, 0.0f, 8.0f))
 					[
 						SNew(SBorder)
 						.BorderImage(WhiteBrush)
 						.BorderBackgroundColor(CardBg)
-						.Padding(FMargin(10.0f, 7.0f))
+						.Padding(FMargin(8.0f, 5.0f))
 						[
 							SNew(STextBlock)
 							.Text(this, &SLuaReflectionLabWidget::GetPhaseText)
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
+							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 9))
 							.ColorAndOpacity(FLinearColor(0.95f, 0.92f, 0.72f))
 							.AutoWrapText(true)
 						]
@@ -79,7 +101,7 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 
 					+ SVerticalBox::Slot()
 					.AutoHeight()
-					.Padding(FMargin(0.0f, 4.0f))
+					.Padding(FMargin(0.0f, 3.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot()
@@ -88,7 +110,7 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 						[
 							SNew(STextBlock)
 							.Text(FText::FromString(TEXT("维修进度")))
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
+							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 9))
 							.ColorAndOpacity(FLinearColor(0.62f, 0.69f, 0.80f))
 						]
 						+ SHorizontalBox::Slot()
@@ -97,7 +119,7 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 						.Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
 						[
 							SNew(SBox)
-							.HeightOverride(12.0f)
+							.HeightOverride(10.0f)
 							[
 								SNew(SProgressBar)
 								.Percent(this, &SLuaReflectionLabWidget::GetRepairProgressFraction)
@@ -111,7 +133,7 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 						[
 							SNew(STextBlock)
 							.Text(this, &SLuaReflectionLabWidget::GetRepairProgressPercentText)
-							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 10))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 9))
 							.ColorAndOpacity(FLinearColor(0.90f, 0.95f, 1.0f))
 						]
 					]
@@ -156,19 +178,37 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 			]
 		]
 
-		// Right-side docked Lua editor & reflection trace console
+		// Slot 2: Bottom-left camera controls hint bar
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Left)
+		.VAlign(VAlign_Bottom)
+		.Padding(FMargin(18.0f, 0.0f, 0.0f, 16.0f))
+		[
+			SNew(SBorder)
+			.BorderImage(WhiteBrush)
+			.BorderBackgroundColor(PanelBg)
+			.Padding(FMargin(12.0f, 6.0f))
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(TEXT("视角操作：左/右键拖动旋转 · 中键 / WASD 平移 · Q/E 转向 · 滚轮缩放 · R 重置视角")))
+				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 9))
+				.ColorAndOpacity(FLinearColor(0.76f, 0.84f, 0.95f))
+			]
+		]
+
+		// Slot 3: Right-side docked Lua editor & reflection trace console
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Right)
 		.VAlign(VAlign_Fill)
 		.Padding(FMargin(0.0f, 14.0f, 14.0f, 14.0f))
 		[
 			SNew(SBox)
-			.WidthOverride(560.0f)
+			.WidthOverride(470.0f)
 			[
 				SNew(SBorder)
 				.BorderImage(WhiteBrush)
 				.BorderBackgroundColor(PanelBg)
-				.Padding(FMargin(16.0f))
+				.Padding(FMargin(14.0f))
 				[
 					SNew(SVerticalBox)
 
@@ -183,7 +223,7 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 
 					+ SVerticalBox::Slot()
 					.FillHeight(0.46f)
-					.Padding(FMargin(0.0f, 6.0f, 0.0f, 10.0f))
+					.Padding(FMargin(0.0f, 6.0f, 0.0f, 8.0f))
 					[
 						SNew(SBorder)
 						.BorderImage(WhiteBrush)
@@ -202,27 +242,34 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 					// Primary controls
 					+ SVerticalBox::Slot()
 					.AutoHeight()
-					.Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+					.Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot()
-						.FillWidth(0.40f)
-						.Padding(FMargin(0.0f, 0.0f, 6.0f, 0.0f))
+						.FillWidth(0.34f)
+						.Padding(FMargin(0.0f, 0.0f, 5.0f, 0.0f))
 						[
 							MakeActionButton(TEXT("开始维修演示"), FLinearColor(0.10f, 0.52f, 0.90f),
 								FOnClicked::CreateSP(this, &SLuaReflectionLabWidget::OnStartDemoClicked))
 						]
 						+ SHorizontalBox::Slot()
-						.FillWidth(0.30f)
-						.Padding(FMargin(0.0f, 0.0f, 6.0f, 0.0f))
+						.FillWidth(0.22f)
+						.Padding(FMargin(0.0f, 0.0f, 5.0f, 0.0f))
 						[
 							MakeActionButton(TEXT("重置场景"), FLinearColor(0.22f, 0.27f, 0.36f),
 								FOnClicked::CreateSP(this, &SLuaReflectionLabWidget::OnResetDemoClicked))
 						]
 						+ SHorizontalBox::Slot()
-						.FillWidth(0.30f)
+						.FillWidth(0.22f)
+						.Padding(FMargin(0.0f, 0.0f, 5.0f, 0.0f))
 						[
-							MakeActionButton(TEXT("恢复默认脚本"), FLinearColor(0.22f, 0.27f, 0.36f),
+							MakeActionButton(TEXT("重置视角"), FLinearColor(0.22f, 0.27f, 0.36f),
+								FOnClicked::CreateSP(this, &SLuaReflectionLabWidget::OnResetCameraClicked))
+						]
+						+ SHorizontalBox::Slot()
+						.FillWidth(0.22f)
+						[
+							MakeActionButton(TEXT("恢复脚本"), FLinearColor(0.22f, 0.27f, 0.36f),
 								FOnClicked::CreateSP(this, &SLuaReflectionLabWidget::OnRestoreDefaultScriptClicked))
 						]
 					]
@@ -230,7 +277,7 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 					// Principle experiment buttons
 					+ SVerticalBox::Slot()
 					.AutoHeight()
-					.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+					.Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot()
@@ -287,7 +334,7 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 					// Trace log output
 					+ SVerticalBox::Slot()
 					.FillHeight(0.54f)
-					.Padding(FMargin(0.0f, 6.0f, 0.0f, 8.0f))
+					.Padding(FMargin(0.0f, 6.0f, 0.0f, 6.0f))
 					[
 						SNew(SBorder)
 						.BorderImage(WhiteBrush)
@@ -322,6 +369,8 @@ void SLuaReflectionLabWidget::Construct(const FArguments& InArgs)
 		UpdateDelegateHandle = LabActor->OnStateOrLogUpdated.AddSP(this, &SLuaReflectionLabWidget::HandleLabUpdated);
 		HandleLabUpdated();
 	}
+
+	ResetCameraView();
 }
 
 SLuaReflectionLabWidget::~SLuaReflectionLabWidget()
@@ -330,6 +379,202 @@ SLuaReflectionLabWidget::~SLuaReflectionLabWidget()
 	{
 		LabActor->OnStateOrLogUpdated.Remove(UpdateDelegateHandle);
 	}
+}
+
+void SLuaReflectionLabWidget::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+
+	if (!LabActor.IsValid() || IsAnyTextBoxFocused())
+	{
+		return;
+	}
+
+	UWorld* World = LabActor->GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	if (!PC)
+	{
+		return;
+	}
+
+	if (PC->WasInputKeyJustPressed(EKeys::R))
+	{
+		ResetCameraView();
+		return;
+	}
+
+	const float YawRad = FMath::DegreesToRadians(OrbitYaw);
+	const FVector FlatForward(-FMath::Cos(YawRad), -FMath::Sin(YawRad), 0.0f);
+	const FVector FlatRight(-FlatForward.Y, FlatForward.X, 0.0f);
+
+	FVector MoveDelta = FVector::ZeroVector;
+	if (PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up))
+	{
+		MoveDelta += FlatForward;
+	}
+	if (PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down))
+	{
+		MoveDelta -= FlatForward;
+	}
+	if (PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right))
+	{
+		MoveDelta += FlatRight;
+	}
+	if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left))
+	{
+		MoveDelta -= FlatRight;
+	}
+
+	bool bCameraChanged = false;
+	if (!MoveDelta.IsNearlyZero())
+	{
+		FocusTarget += MoveDelta.GetSafeNormal() * (520.0f * InDeltaTime);
+		FocusTarget.X = FMath::Clamp(FocusTarget.X, -500.0f, 650.0f);
+		FocusTarget.Y = FMath::Clamp(FocusTarget.Y, -450.0f, 500.0f);
+		bCameraChanged = true;
+	}
+
+	if (PC->IsInputKeyDown(EKeys::Q))
+	{
+		OrbitYaw -= 70.0f * InDeltaTime;
+		bCameraChanged = true;
+	}
+	if (PC->IsInputKeyDown(EKeys::E))
+	{
+		OrbitYaw += 70.0f * InDeltaTime;
+		bCameraChanged = true;
+	}
+
+	if (bCameraChanged)
+	{
+		ApplyCameraTransform();
+	}
+}
+
+FReply SLuaReflectionLabWidget::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	const FKey Button = MouseEvent.GetEffectingButton();
+	if (Button == EKeys::LeftMouseButton || Button == EKeys::RightMouseButton || Button == EKeys::MiddleMouseButton)
+	{
+		bIsPanning = (Button == EKeys::MiddleMouseButton) || MouseEvent.IsShiftDown();
+		bIsOrbiting = !bIsPanning;
+		ActiveDragButton = Button;
+		LastMousePos = MouseEvent.GetScreenSpacePosition();
+
+		if (FSlateApplication::IsInitialized())
+		{
+			FSlateApplication::Get().ClearKeyboardFocus(EFocusCause::SetDirectly);
+		}
+		return FReply::Handled().CaptureMouse(SharedThis(this));
+	}
+
+	return SCompoundWidget::OnMouseButtonDown(MyGeometry, MouseEvent);
+}
+
+FReply SLuaReflectionLabWidget::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if ((bIsOrbiting || bIsPanning) && MouseEvent.GetEffectingButton() == ActiveDragButton)
+	{
+		bIsOrbiting = false;
+		bIsPanning = false;
+		ActiveDragButton = EKeys::Invalid;
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+
+	return SCompoundWidget::OnMouseButtonUp(MyGeometry, MouseEvent);
+}
+
+FReply SLuaReflectionLabWidget::OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (!bIsOrbiting && !bIsPanning)
+	{
+		return SCompoundWidget::OnMouseMove(MyGeometry, MouseEvent);
+	}
+
+	const FVector2D CurrentPos = MouseEvent.GetScreenSpacePosition();
+	const FVector2D Delta = CurrentPos - LastMousePos;
+	LastMousePos = CurrentPos;
+
+	if (bIsOrbiting)
+	{
+		OrbitYaw += Delta.X * 0.35f;
+		OrbitPitch = FMath::Clamp(OrbitPitch + Delta.Y * 0.30f, 16.0f, 82.0f);
+		ApplyCameraTransform();
+		return FReply::Handled();
+	}
+
+	if (bIsPanning)
+	{
+		const float YawRad = FMath::DegreesToRadians(OrbitYaw);
+		const FVector FlatForward(-FMath::Cos(YawRad), -FMath::Sin(YawRad), 0.0f);
+		const FVector FlatRight(-FlatForward.Y, FlatForward.X, 0.0f);
+		const float PanScale = OrbitDistance * 0.0014f;
+
+		FocusTarget -= FlatRight * (Delta.X * PanScale);
+		FocusTarget += FlatForward * (Delta.Y * PanScale);
+		FocusTarget.X = FMath::Clamp(FocusTarget.X, -500.0f, 650.0f);
+		FocusTarget.Y = FMath::Clamp(FocusTarget.Y, -450.0f, 500.0f);
+		ApplyCameraTransform();
+		return FReply::Handled();
+	}
+
+	return SCompoundWidget::OnMouseMove(MyGeometry, MouseEvent);
+}
+
+FReply SLuaReflectionLabWidget::OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	OrbitDistance = FMath::Clamp(OrbitDistance - MouseEvent.GetWheelDelta() * 95.0f, 380.0f, 2200.0f);
+	ApplyCameraTransform();
+	return FReply::Handled();
+}
+
+void SLuaReflectionLabWidget::ResetCameraView()
+{
+	FocusTarget = LuaReflectionWidgetDefaults::DefaultFocusTarget;
+	OrbitYaw = LuaReflectionWidgetDefaults::DefaultOrbitYaw;
+	OrbitPitch = LuaReflectionWidgetDefaults::DefaultOrbitPitch;
+	OrbitDistance = LuaReflectionWidgetDefaults::DefaultOrbitDistance;
+	ApplyCameraTransform();
+}
+
+void SLuaReflectionLabWidget::ApplyCameraTransform() const
+{
+	if (!LabActor.IsValid())
+	{
+		return;
+	}
+
+	UCameraComponent* Cam = LabActor->FindComponentByClass<UCameraComponent>();
+	if (!Cam)
+	{
+		return;
+	}
+
+	const float YawRad = FMath::DegreesToRadians(OrbitYaw);
+	const float PitchRad = FMath::DegreesToRadians(OrbitPitch);
+	const float HorizDist = OrbitDistance * FMath::Cos(PitchRad);
+
+	const FVector CamLoc = FocusTarget + FVector(
+		HorizDist * FMath::Cos(YawRad),
+		HorizDist * FMath::Sin(YawRad),
+		OrbitDistance * FMath::Sin(PitchRad));
+
+	Cam->SetRelativeLocation(CamLoc);
+	Cam->SetRelativeRotation((FocusTarget - CamLoc).Rotation());
+	Cam->SetFieldOfView(LuaReflectionWidgetDefaults::DefaultFOV);
+}
+
+bool SLuaReflectionLabWidget::IsAnyTextBoxFocused() const
+{
+	if (!FSlateApplication::IsInitialized())
+	{
+		return false;
+	}
+
+	const FSlateApplication& SlateApp = FSlateApplication::Get();
+	const bool bScriptFocused = ScriptEditorBox.IsValid() && SlateApp.HasFocusedDescendants(ScriptEditorBox.ToSharedRef());
+	const bool bTraceFocused = TraceLogBox.IsValid() && SlateApp.HasFocusedDescendants(TraceLogBox.ToSharedRef());
+	return bScriptFocused || bTraceFocused;
 }
 
 void SLuaReflectionLabWidget::HandleLabUpdated()
@@ -448,6 +693,12 @@ FReply SLuaReflectionLabWidget::OnResetDemoClicked()
 	return FReply::Handled();
 }
 
+FReply SLuaReflectionLabWidget::OnResetCameraClicked()
+{
+	ResetCameraView();
+	return FReply::Handled();
+}
+
 FReply SLuaReflectionLabWidget::OnRestoreDefaultScriptClicked()
 {
 	if (ScriptEditorBox.IsValid())
@@ -506,7 +757,7 @@ TSharedRef<SWidget> SLuaReflectionLabWidget::MakeTelemetryRow(const FString& Lab
 	const TAttribute<FSlateColor>& ColorAttr) const
 {
 	return SNew(SBox)
-		.Padding(FMargin(0.0f, 3.0f))
+		.Padding(FMargin(0.0f, 2.5f))
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot()
@@ -515,7 +766,7 @@ TSharedRef<SWidget> SLuaReflectionLabWidget::MakeTelemetryRow(const FString& Lab
 			[
 				SNew(STextBlock)
 				.Text(FText::FromString(Label))
-				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
+				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 9))
 				.ColorAndOpacity(FLinearColor(0.62f, 0.69f, 0.80f))
 			]
 			+ SHorizontalBox::Slot()
@@ -525,7 +776,7 @@ TSharedRef<SWidget> SLuaReflectionLabWidget::MakeTelemetryRow(const FString& Lab
 			[
 				SNew(STextBlock)
 				.Text(ValueAttr)
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 10))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 9))
 				.ColorAndOpacity(ColorAttr)
 				.AutoWrapText(true)
 			]
@@ -537,7 +788,7 @@ TSharedRef<SWidget> SLuaReflectionLabWidget::MakeActionButton(const FString& Cap
 	return SNew(SButton)
 		.OnClicked(OnClicked)
 		.ButtonColorAndOpacity(BgColor)
-		.ContentPadding(FMargin(8.0f, 6.0f))
+		.ContentPadding(FMargin(6.0f, 5.0f))
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
 		[
