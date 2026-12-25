@@ -1,0 +1,34 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "NativeGameplayTags.h"
+
+namespace GASBlasterTags
+{
+	// Combat Ability Tags
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Combat_Fire);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Combat_Reload);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Combat_Aim);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Combat_ThrowGrenade);
+
+	// Character State Tags
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Combat_Aiming);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Combat_Reloading);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Disabled);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Leader);
+
+	// Buff State Tags
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Buff_Speed);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Buff_Jump);
+
+	// Cooldown Tags
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown_Combat_Grenade);
+
+	// SetByCaller Data Tags
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Heal);
+	STUDYDEMO_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Shield);
+}
