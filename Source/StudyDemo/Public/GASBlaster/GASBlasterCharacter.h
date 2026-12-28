@@ -88,6 +88,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "GASBlaster|Camera")
 	void SwitchViewMode(EGASBlasterViewMode NewMode);
 
+	UFUNCTION(BlueprintCallable, Category = "GASBlaster|UI")
+	void PauseMenuPressed();
+
 	// Weapons & Ammo
 	UFUNCTION(BlueprintCallable, Category = "GASBlaster|Weapon")
 	void SpawnDefaultWeapon();
@@ -283,6 +286,8 @@ private:
 	TObjectPtr<UInputAction> IA_Grenade;
 	UPROPERTY()
 	TObjectPtr<UInputAction> IA_ViewToggle;
+	UPROPERTY()
+	TObjectPtr<UInputAction> IA_PauseMenu;
 
 	EGASBlasterViewMode CurrentViewMode = EGASBlasterViewMode::ThirdPerson;
 	bool bAbilitiesGranted = false;

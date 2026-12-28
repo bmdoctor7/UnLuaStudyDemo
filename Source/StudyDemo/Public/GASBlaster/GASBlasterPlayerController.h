@@ -5,14 +5,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "GASBlaster/GASBlasterTypes.h"
-#include "GASBlaster/SGASBlasterHUDWidget.h"
 #include "UnLuaInterface.h"
 #include "GASBlasterPlayerController.generated.h"
 
 class AGASBlasterGameMode;
 class AGASBlasterPlayerState;
-class SGASBlasterHUDWidget;
-class UGameViewportClient;
+class UGASBlasterHUDLayout;
+class UGASBlasterPauseMenu;
+class UGASBlasterPrimaryLayout;
 
 UCLASS()
 class STUDYDEMO_API AGASBlasterPlayerController : public APlayerController, public IUnLuaInterface
@@ -46,6 +46,21 @@ public:
 	UFUNCTION(Client, Unreliable)
 	void ClientNotifyHitConfirmed(const FString& TargetName, float FinalDamage, bool bHeadshot);
 
+	// Lyra-style CommonUI lifecycle & menu routing
+	UFUNCTION(BlueprintCallable, Category = "GASBlaster|UI")
+	void InitializeCommonUI();
+
+	UFUNCTION(BlueprintCallable, Category = "GASBlaster|UI")
+	void TogglePauseMenu();
+
+	UFUNCTION(BlueprintPure, Category = "GASBlaster|UI")
+	bool IsPauseMenuOpen() const;
+
+	void NotifyPauseMenuStateChanged(bool bIsOpen);
+
+	FORCEINLINE UGASBlasterPrimaryLayout* GetPrimaryLayout() const { return PrimaryLayout; }
+	FORCEINLINE UGASBlasterHUDLayout* GetActiveHUDLayout() const { return ActiveHUDLayout; }
+
 	void RefreshHUDFromPlayerState();
 	FGASBlasterHUDViewData BuildHUDViewData() const;
 
@@ -61,6 +76,9 @@ public:
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "GASBlaster|Lua")
 	void OnLuaHitConfirmedNotification(const FString& TargetName, float FinalDamage, bool bHeadshot);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "GASBlaster|Lua")
+	void OnLuaPauseMenuToggled(bool bIsOpen);
 
 	FString ResolveMatchBanner(const FString& MatchStateText, int32 SecondsLeft);
 	FString ResolveCooldownSummary(const FString& LeaderNames, int32 TopKills);
@@ -118,6 +136,23 @@ private:
 	FName LastFormattedState = NAME_None;
 
 	TArray<FGASBlasterKillFeedEntry> KillFeedEntries;
-	TSharedPtr<SGASBlasterHUDWidget> HUDWidget;
-	TWeakObjectPtr<UGameViewportClient> AttachedViewport;
+
+	// CommonUI widget classes (C++ defaults work out-of-the-box; overrideable by Blueprint subclasses)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GASBlaster|UI", meta = (AllowPrivateAccess = "true"))
+	TSubclassOf<UGASBlasterPrimaryLayout> PrimaryLayoutClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GASBlaster|UI", meta = (AllowPrivateAccess = "true"))
+	TSubclassOf<UGASBlasterHUDLayout> HUDLayoutClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GASBlaster|UI", meta = (AllowPrivateAccess = "true"))
+	TSubclassOf<UGASBlasterPauseMenu> PauseMenuClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UGASBlasterPrimaryLayout> PrimaryLayout;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UGASBlasterHUDLayout> ActiveHUDLayout;
+
+	// Holds PrimaryLayout's Slate tree alive only in headless automation tests where no GameViewport exists
+	TSharedPtr<SWidget> HeadlessPrimaryLayoutSlate;
 };

@@ -10,13 +10,18 @@
 #include "GASBlaster/GASBlasterGameplayAbilities.h"
 #include "GASBlaster/GASBlasterGameplayEffects.h"
 #include "GASBlaster/GASBlasterGameplayTags.h"
+#include "GASBlaster/GASBlasterHUDLayout.h"
+#include "GASBlaster/GASBlasterPauseMenu.h"
 #include "GASBlaster/GASBlasterPickup.h"
 #include "GASBlaster/GASBlasterPickupSpawner.h"
 #include "GASBlaster/GASBlasterPlayerController.h"
 #include "GASBlaster/GASBlasterPlayerState.h"
+#include "GASBlaster/GASBlasterPrimaryLayout.h"
 #include "GASBlaster/GASBlasterProjectile.h"
 #include "GASBlaster/GASBlasterTargetDummy.h"
 #include "GASBlaster/GASBlasterWeapon.h"
+#include "CommonButtonBase.h"
+#include "CommonInputModeTypes.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
@@ -831,6 +836,108 @@ bool FGASBlasterMultiplayerEdgeCasesTest::RunTest(const FString& Parameters)
 	PlayerB.PC->OnMatchStateSet(GASBlasterMatchState::Cooldown);
 	TestTrue(TEXT("State.Disabled active via replicated GE during Cooldown"), ASCB->HasMatchingGameplayTag(GASBlasterTags::State_Disabled));
 	TestTrue(TEXT("Character reports IsGameplayDisabled() == true"), PlayerB.Char->IsGameplayDisabled());
+
+	return true;
+}
+
+// ============================================================================
+// Test 8: Lyra-Style CommonUI 3-Widget Layer Routing & Pause Menu
+// ============================================================================
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FGASBlasterCommonUITest,
+	"StudyDemo.GASBlaster.CommonUILayerRoutingAndPauseMenu",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FGASBlasterCommonUITest::RunTest(const FString& Parameters)
+{
+	(void)Parameters;
+	FScopedGASBlasterTestWorld Fixture;
+	if (!TestNotNull(TEXT("Test world created"), Fixture.TestWorld))
+	{
+		return false;
+	}
+	if (Fixture.GameMode)
+	{
+		Fixture.GameMode->StartMatch();
+	}
+
+	auto Player = Fixture.SpawnTestPlayer(TEXT("CommonUIPlayer"), FVector(0.0f, 0.0f, 120.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("PlayerController spawned"), Player.PC))
+	{
+		return false;
+	}
+
+	// 1. Initialize CommonUI PrimaryLayout & verify Game/Menu stacks
+	Player.PC->InitializeCommonUI();
+	UGASBlasterPrimaryLayout* PrimaryLayout = Player.PC->GetPrimaryLayout();
+	UGASBlasterHUDLayout* HUDLayout = Player.PC->GetActiveHUDLayout();
+	TestNotNull(TEXT("PrimaryLayout constructed"), PrimaryLayout);
+	TestNotNull(TEXT("HUDLayout pushed onto UI.Layer.Game"), HUDLayout);
+	if (!PrimaryLayout || !HUDLayout)
+	{
+		return false;
+	}
+
+	TestNotNull(TEXT("UI.Layer.Game stack registered"), PrimaryLayout->GetLayerWidget(GASBlasterTags::UI_Layer_Game.GetTag()));
+	TestNotNull(TEXT("UI.Layer.Menu stack registered"), PrimaryLayout->GetLayerWidget(GASBlasterTags::UI_Layer_Menu.GetTag()));
+	TestEqual(TEXT("Active widget in UI.Layer.Game is HUDLayout"),
+		PrimaryLayout->GetActiveWidgetInLayer(GASBlasterTags::UI_Layer_Game.GetTag()),
+		static_cast<UCommonActivatableWidget*>(HUDLayout));
+	TestFalse(TEXT("PauseMenu initially closed"), Player.PC->IsPauseMenuOpen());
+
+	// 2. Verify HUDLayout DesiredInputConfig is Game mode & receives live ViewData
+	const TOptional<FUIInputConfig> HudInputCfg = HUDLayout->GetDesiredInputConfig();
+	TestTrue(TEXT("HUDLayout provides FUIInputConfig"), HudInputCfg.IsSet());
+	if (HudInputCfg.IsSet())
+	{
+		TestEqual(TEXT("HUDLayout input mode is Game"), HudInputCfg->GetInputMode(), ECommonInputMode::Game);
+		TestEqual(TEXT("HUDLayout captures mouse permanently"), HudInputCfg->GetMouseCaptureMode(), EMouseCaptureMode::CapturePermanently);
+	}
+
+	Player.PC->RefreshHUDFromPlayerState();
+	TestTrue(TEXT("HUDLayout cached valid weapon name"), !HUDLayout->GetCachedViewData().WeaponName.IsEmpty());
+
+	// 3. TogglePauseMenu pushes UGASBlasterPauseMenu onto UI.Layer.Menu with Menu InputConfig
+	Player.PC->TogglePauseMenu();
+	TestTrue(TEXT("PauseMenu is now open"), Player.PC->IsPauseMenuOpen());
+
+	UGASBlasterPauseMenu* PauseMenu = Cast<UGASBlasterPauseMenu>(PrimaryLayout->GetActiveWidgetInLayer(GASBlasterTags::UI_Layer_Menu.GetTag()));
+	TestNotNull(TEXT("Active widget in UI.Layer.Menu is PauseMenu"), PauseMenu);
+	if (PauseMenu)
+	{
+		const TOptional<FUIInputConfig> MenuInputCfg = PauseMenu->GetDesiredInputConfig();
+		TestTrue(TEXT("PauseMenu provides FUIInputConfig"), MenuInputCfg.IsSet());
+		if (MenuInputCfg.IsSet())
+		{
+			TestEqual(TEXT("PauseMenu input mode is Menu"), MenuInputCfg->GetInputMode(), ECommonInputMode::Menu);
+			TestTrue(TEXT("PauseMenu ignores move input"), MenuInputCfg->bIgnoreMoveInput);
+			TestTrue(TEXT("PauseMenu ignores look input"), MenuInputCfg->bIgnoreLookInput);
+		}
+
+		UWidget* FocusTarget = PauseMenu->GetDesiredFocusTarget();
+		TestNotNull(TEXT("PauseMenu returns DesiredFocusTarget"), FocusTarget);
+		TestTrue(TEXT("DesiredFocusTarget is a UCommonButtonBase"), FocusTarget && FocusTarget->IsA<UCommonButtonBase>());
+	}
+
+	// Verify UnLua callback updated status text when Menu opened
+	if (IUnLuaModule::Get().IsActive())
+	{
+		TestTrue(TEXT("UnLua received OnLuaPauseMenuToggled(true)"),
+			Player.PC->BuildHUDViewData().LuaStatusText.Contains(TEXT("UI.Layer.Menu")));
+	}
+
+	// 4. TogglePauseMenu again deactivates & pops Menu, restoring UI.Layer.Game intact
+	Player.PC->TogglePauseMenu();
+	TestFalse(TEXT("PauseMenu closed after second toggle"), Player.PC->IsPauseMenuOpen());
+	TestEqual(TEXT("UI.Layer.Game still hosts HUDLayout after Menu closes"),
+		PrimaryLayout->GetActiveWidgetInLayer(GASBlasterTags::UI_Layer_Game.GetTag()),
+		static_cast<UCommonActivatableWidget*>(HUDLayout));
+
+	if (IUnLuaModule::Get().IsActive())
+	{
+		TestTrue(TEXT("UnLua received OnLuaPauseMenuToggled(false)"),
+			Player.PC->BuildHUDViewData().LuaStatusText.Contains(TEXT("UI.Layer.Game")));
+	}
 
 	return true;
 }

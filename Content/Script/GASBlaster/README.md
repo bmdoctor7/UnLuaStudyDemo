@@ -20,6 +20,7 @@
 | Heal / Shield / Speed / Jump Buff | Native `UGameplayEffect`: `UGE_BlasterHeal`, `UGE_BlasterShield`, `UGE_BlasterSpeedBuff` (`State.Buff.Speed`), `UGE_BlasterJumpBuff` (`State.Buff.Jump`) |
 | 开火 / 换弹 / 瞄准 / 投掷手雷 | GAS `UGameplayAbility` + UnLua 钩子: `UGA_BlasterFire`, `UGA_BlasterReload`, `UGA_BlasterAim`, `UGA_BlasterThrowGrenade` (带 GAS 5s 冷却 `Cooldown.Combat.Grenade`) |
 | 武器数值、比赛规则、伤害公式、HUD 文案 | UnLua 热更脚本: `Config/WeaponConfig.lua`, `Config/MatchConfig.lua`, `GameMode/BlasterGameMode.lua`, `GAS/*.lua`, `UI/BlasterHUDController.lua` |
+| UI 分层架构 (参考 Lyra CommonUI) | 极简 3 控件 CommonUI：`UGASBlasterPrimaryLayout` (`UI.Layer.Game` + `UI.Layer.Menu`)、`UGASBlasterHUDLayout` (战斗 HUD & 动态准星)、`UGASBlasterPauseMenu` (模态暂停菜单与输入路由切换) |
 | 个人无阵营对战流程 | `AGASBlasterGameMode` (`WaitingToStart` -> `InProgress` -> `Cooldown` -> `RestartGame`), 服务端时间同步, `TopScoringPlayers` 领跑皇冠, 击杀播报与自动重生 |
 
 ## 如何运行
@@ -40,3 +41,4 @@
 - `E`: 拾取地面武器 / 主副武器切换
 - `G`: 投掷弹跳手雷 (GAS `Cooldown.Combat.Grenade` 冷却)
 - `V`: 切换第三人称 / 第一人称视角
+- `P` / `Esc`: 打开 / 关闭 CommonUI 暂停菜单（验证 `UI.Layer.Menu` 压栈与 `Game <-> Menu` 输入路由切换）

@@ -6,17 +6,26 @@
 #include "GASBlaster/GASBlasterCharacter.h"
 #include "GASBlaster/GASBlasterGameMode.h"
 #include "GASBlaster/GASBlasterGameState.h"
+#include "GASBlaster/GASBlasterGameplayTags.h"
+#include "GASBlaster/GASBlasterHUDLayout.h"
+#include "GASBlaster/GASBlasterPauseMenu.h"
 #include "GASBlaster/GASBlasterPlayerState.h"
+#include "GASBlaster/GASBlasterPrimaryLayout.h"
 #include "GASBlaster/GASBlasterWeapon.h"
-#include "Engine/Engine.h"
-#include "Engine/GameViewportClient.h"
+#include "Blueprint/UserWidget.h"
+#include "CommonActivatableWidget.h"
+#include "CommonInputSettings.h"
 #include "Engine/World.h"
+#include "ICommonInputModule.h"
 #include "Net/UnrealNetwork.h"
 #include "UnLuaModule.h"
 
 AGASBlasterPlayerController::AGASBlasterPlayerController()
 {
 	bShowMouseCursor = false;
+	PrimaryLayoutClass = UGASBlasterPrimaryLayout::StaticClass();
+	HUDLayoutClass = UGASBlasterHUDLayout::StaticClass();
+	PauseMenuClass = UGASBlasterPauseMenu::StaticClass();
 }
 
 void AGASBlasterPlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -45,37 +54,107 @@ void AGASBlasterPlayerController::BeginPlay()
 		FInputModeGameOnly GameOnlyMode;
 		SetInputMode(GameOnlyMode);
 
-		// Use THIS world's GameViewport (not GEngine->GameViewport) so Multi-PIE Client windows each get their own HUD!
-		if (UGameViewportClient* ViewportClient = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
-		{
-			if (!HUDWidget.IsValid())
-			{
-				HUDWidget = SNew(SGASBlasterHUDWidget).OwnerController(this);
-				ViewportClient->AddViewportWidgetContent(HUDWidget.ToSharedRef(), 20);
-				AttachedViewport = ViewportClient;
-			}
-		}
+		InitializeCommonUI();
 	}
 
 	RefreshCachedBannerAndAnnouncements();
 }
 
-void AGASBlasterPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void AGASBlasterPlayerController::InitializeCommonUI()
 {
-	if (HUDWidget.IsValid())
+	if (PrimaryLayout || !PrimaryLayoutClass)
 	{
-		UGameViewportClient* ViewportClient = AttachedViewport.Get();
-		if (!ViewportClient && GetWorld())
+		return;
+	}
+
+	// Ensure CommonInput settings data is loaded even in headless test worlds without a LocalPlayerSubsystem
+	ICommonInputModule::GetSettings().LoadData();
+
+	PrimaryLayout = CreateWidget<UGASBlasterPrimaryLayout>(this, PrimaryLayoutClass);
+	if (!PrimaryLayout)
+	{
+		return;
+	}
+
+	// AddToPlayerScreen attaches cleanly to THIS LocalPlayer's viewport (Multi-PIE safe).
+	// In headless automation tests without a GameViewport, construct and pin the Slate tree directly
+	// so CommonUI's UCommonActivatableWidgetStack (MySwitcher) activates/deactivates identically.
+	if (GetLocalPlayer() && GetWorld() && GetWorld()->GetGameViewport())
+	{
+		PrimaryLayout->AddToPlayerScreen(20);
+	}
+	else
+	{
+		HeadlessPrimaryLayoutSlate = PrimaryLayout->TakeWidget();
+	}
+
+	if (HUDLayoutClass)
+	{
+		ActiveHUDLayout = PrimaryLayout->PushWidgetToLayerStack<UGASBlasterHUDLayout>(
+			GASBlasterTags::UI_Layer_Game.GetTag(),
+			HUDLayoutClass);
+		if (ActiveHUDLayout)
 		{
-			ViewportClient = GetWorld()->GetGameViewport();
-		}
-		if (ViewportClient)
-		{
-			ViewportClient->RemoveViewportWidgetContent(HUDWidget.ToSharedRef());
+			ActiveHUDLayout->RefreshFromViewData(BuildHUDViewData());
 		}
 	}
-	HUDWidget.Reset();
-	AttachedViewport.Reset();
+}
+
+void AGASBlasterPlayerController::TogglePauseMenu()
+{
+	if (!PrimaryLayout)
+	{
+		InitializeCommonUI();
+	}
+	if (!PrimaryLayout || !PauseMenuClass)
+	{
+		return;
+	}
+
+	if (UCommonActivatableWidget* ExistingMenu = PrimaryLayout->GetActiveWidgetInLayer(GASBlasterTags::UI_Layer_Menu.GetTag()))
+	{
+		ExistingMenu->DeactivateWidget();
+	}
+	else
+	{
+		PrimaryLayout->PushWidgetToLayerStack<UGASBlasterPauseMenu>(
+			GASBlasterTags::UI_Layer_Menu.GetTag(),
+			PauseMenuClass);
+	}
+}
+
+bool AGASBlasterPlayerController::IsPauseMenuOpen() const
+{
+	return PrimaryLayout != nullptr && PrimaryLayout->HasActiveMenuWidget();
+}
+
+void AGASBlasterPlayerController::NotifyPauseMenuStateChanged(bool bIsOpen)
+{
+	if (ActiveHUDLayout)
+	{
+		ActiveHUDLayout->SetCrosshairSuppressed(bIsOpen);
+	}
+
+	if (IsLocalController())
+	{
+		SetShowMouseCursor(bIsOpen);
+	}
+
+	if (IUnLuaModule::Get().IsActive())
+	{
+		OnLuaPauseMenuToggled(bIsOpen);
+	}
+}
+
+void AGASBlasterPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (PrimaryLayout)
+	{
+		PrimaryLayout->RemoveFromParent();
+	}
+	HeadlessPrimaryLayoutSlate.Reset();
+	PrimaryLayout = nullptr;
+	ActiveHUDLayout = nullptr;
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -129,6 +208,12 @@ void AGASBlasterPlayerController::Tick(float DeltaTime)
 		LastFormattedCountdownInt = CountdownInt;
 		LastFormattedState = MatchState;
 		RefreshCachedBannerAndAnnouncements();
+	}
+
+	// Push one consolidated snapshot per frame into CommonUI HUDLayout
+	if (ActiveHUDLayout)
+	{
+		ActiveHUDLayout->RefreshFromViewData(BuildHUDViewData());
 	}
 }
 
@@ -261,10 +346,13 @@ void AGASBlasterPlayerController::ClientNotifyHitConfirmed_Implementation(const 
 
 void AGASBlasterPlayerController::RefreshHUDFromPlayerState()
 {
-	// Slate HUD pulls live data via BuildHUDViewData(); keep cached banners fresh on score changes.
 	if (MatchState == GASBlasterMatchState::Cooldown)
 	{
 		RefreshCachedBannerAndAnnouncements();
+	}
+	if (ActiveHUDLayout)
+	{
+		ActiveHUDLayout->RefreshFromViewData(BuildHUDViewData());
 	}
 }
 

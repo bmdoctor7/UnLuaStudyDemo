@@ -31,4 +31,7 @@ namespace GASBlasterTags
 	UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");
 	UE_DEFINE_GAMEPLAY_TAG(Data_Heal, "Data.Heal");
 	UE_DEFINE_GAMEPLAY_TAG(Data_Shield, "Data.Shield");
+
+	UE_DEFINE_GAMEPLAY_TAG(UI_Layer_Game, "UI.Layer.Game");
+	UE_DEFINE_GAMEPLAY_TAG(UI_Layer_Menu, "UI.Layer.Menu");
 }

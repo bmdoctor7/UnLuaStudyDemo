@@ -52,7 +52,8 @@ namespace
 		TObjectPtr<UInputAction>& OutReload,
 		TObjectPtr<UInputAction>& OutEquip,
 		TObjectPtr<UInputAction>& OutGrenade,
-		TObjectPtr<UInputAction>& OutViewToggle)
+		TObjectPtr<UInputAction>& OutViewToggle,
+		TObjectPtr<UInputAction>& OutPauseMenu)
 	{
 		auto MakeAction = [&](const TCHAR* Name, EInputActionValueType Type) -> UInputAction*
 		{
@@ -71,6 +72,7 @@ namespace
 		OutEquip = MakeAction(TEXT("RT_IA_Equip"), EInputActionValueType::Boolean);
 		OutGrenade = MakeAction(TEXT("RT_IA_Grenade"), EInputActionValueType::Boolean);
 		OutViewToggle = MakeAction(TEXT("RT_IA_ViewToggle"), EInputActionValueType::Boolean);
+		OutPauseMenu = MakeAction(TEXT("RT_IA_PauseMenu"), EInputActionValueType::Boolean);
 
 		UInputMappingContext* IMC = NewObject<UInputMappingContext>(Outer, TEXT("RT_IMC_GASBlaster"));
 
@@ -108,6 +110,8 @@ namespace
 		IMC->MapKey(OutEquip, EKeys::E);
 		IMC->MapKey(OutGrenade, EKeys::G);
 		IMC->MapKey(OutViewToggle, EKeys::V);
+		IMC->MapKey(OutPauseMenu, EKeys::P);
+		IMC->MapKey(OutPauseMenu, EKeys::Escape);
 
 		return IMC;
 	}
@@ -469,12 +473,20 @@ void AGASBlasterCharacter::SetupInputAssets()
 		IA_Equip = LoadObject<UInputAction>(nullptr, TEXT("/Game/GASBlaster/Input/IA_GASBlaster_Equip.IA_GASBlaster_Equip"));
 		IA_Grenade = LoadObject<UInputAction>(nullptr, TEXT("/Game/GASBlaster/Input/IA_GASBlaster_Grenade.IA_GASBlaster_Grenade"));
 		IA_ViewToggle = LoadObject<UInputAction>(nullptr, TEXT("/Game/GASBlaster/Input/IA_GASBlaster_ViewToggle.IA_GASBlaster_ViewToggle"));
+		IA_PauseMenu = LoadObject<UInputAction>(nullptr, TEXT("/Game/GASBlaster/Input/IA_GASBlaster_PauseMenu.IA_GASBlaster_PauseMenu"));
 	}
 
 	if (!MappingContext || !IA_Move || !IA_Fire)
 	{
 		MappingContext = BuildRuntimeFallbackIMC(
-			this, IA_Move, IA_Look, IA_Jump, IA_Crouch, IA_Fire, IA_Aim, IA_Reload, IA_Equip, IA_Grenade, IA_ViewToggle);
+			this, IA_Move, IA_Look, IA_Jump, IA_Crouch, IA_Fire, IA_Aim, IA_Reload, IA_Equip, IA_Grenade, IA_ViewToggle, IA_PauseMenu);
+	}
+	else if (!IA_PauseMenu)
+	{
+		IA_PauseMenu = NewObject<UInputAction>(this, TEXT("RT_IA_PauseMenu"));
+		IA_PauseMenu->ValueType = EInputActionValueType::Boolean;
+		MappingContext->MapKey(IA_PauseMenu, EKeys::P);
+		MappingContext->MapKey(IA_PauseMenu, EKeys::Escape);
 	}
 
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
@@ -541,6 +553,10 @@ void AGASBlasterCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 		if (IA_ViewToggle)
 		{
 			EIC->BindAction(IA_ViewToggle, ETriggerEvent::Started, this, &AGASBlasterCharacter::ViewTogglePressed);
+		}
+		if (IA_PauseMenu)
+		{
+			EIC->BindAction(IA_PauseMenu, ETriggerEvent::Started, this, &AGASBlasterCharacter::PauseMenuPressed);
 		}
 	}
 }
@@ -713,6 +729,14 @@ void AGASBlasterCharacter::ViewTogglePressed()
 	SwitchViewMode(CurrentViewMode == EGASBlasterViewMode::ThirdPerson
 		? EGASBlasterViewMode::FirstPerson
 		: EGASBlasterViewMode::ThirdPerson);
+}
+
+void AGASBlasterCharacter::PauseMenuPressed()
+{
+	if (AGASBlasterPlayerController* BlasterPC = Cast<AGASBlasterPlayerController>(GetController()))
+	{
+		BlasterPC->TogglePauseMenu();
+	}
 }
 
 void AGASBlasterCharacter::SwitchViewMode(EGASBlasterViewMode NewMode)

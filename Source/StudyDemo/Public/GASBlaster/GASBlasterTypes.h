@@ -161,3 +161,81 @@ struct STUDYDEMO_API FGASBlasterLeaderboardRow
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
 	bool bIsLocalPlayer = false;
 };
+
+USTRUCT(BlueprintType)
+struct STUDYDEMO_API FGASBlasterHUDViewData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	float Health = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	float MaxHealth = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	float Shield = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	float MaxShield = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	int32 Kills = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	int32 Defeats = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	int32 WeaponAmmo = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	int32 WeaponMagCapacity = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	int32 CarriedAmmo = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString WeaponName = TEXT("No Weapon");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString MatchBanner = TEXT("FFA DEATHMATCH");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString CountdownText = TEXT("00:00");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString LeaderText = TEXT("Leader: None");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString CenterAnnouncement;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	bool bShowCenterAnnouncement = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString OverlapWeaponPrompt;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString ActiveGASTagsText = TEXT("GAS Tags: Ready");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString LuaStatusText = TEXT("UnLua + GAS Ready");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	FString ViewModeText = TEXT("3P");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	TArray<FString> KillFeedLines;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	TArray<FGASBlasterLeaderboardRow> LeaderboardRows;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	float CrosshairSpreadPx = 12.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	bool bCrosshairOnTarget = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
+	bool bIsEliminated = false;
+};

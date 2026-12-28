@@ -74,6 +74,7 @@ namespace
 		UInputAction* IAEquip = CreateOrReplaceInputAction(TEXT("IA_GASBlaster_Equip"), EInputActionValueType::Boolean);
 		UInputAction* IAGrenade = CreateOrReplaceInputAction(TEXT("IA_GASBlaster_Grenade"), EInputActionValueType::Boolean);
 		UInputAction* IAViewToggle = CreateOrReplaceInputAction(TEXT("IA_GASBlaster_ViewToggle"), EInputActionValueType::Boolean);
+		UInputAction* IAPauseMenu = CreateOrReplaceInputAction(TEXT("IA_GASBlaster_PauseMenu"), EInputActionValueType::Boolean);
 
 		UPackage* ImcPkg = CreatePackage(TEXT("/Game/GASBlaster/Input/IMC_GASBlaster"));
 		UInputMappingContext* IMC = NewObject<UInputMappingContext>(ImcPkg, TEXT("IMC_GASBlaster"), RF_Public | RF_Standalone);
@@ -112,6 +113,8 @@ namespace
 		IMC->MapKey(IAEquip, EKeys::E);
 		IMC->MapKey(IAGrenade, EKeys::G);
 		IMC->MapKey(IAViewToggle, EKeys::V);
+		IMC->MapKey(IAPauseMenu, EKeys::P);
+		IMC->MapKey(IAPauseMenu, EKeys::Escape);
 
 		return SaveGASBlasterPackage(ImcPkg, IMC, false);
 	}

@@ -32,4 +32,12 @@ function M:OnLuaHitConfirmedNotification(TargetName, FinalDamage, bHeadshot)
     end
 end
 
+function M:OnLuaPauseMenuToggled(bIsOpen)
+    if bIsOpen then
+        self:SetLuaStatusText("CommonUI: UI.Layer.Menu Activated (Game Input Suspended)")
+    else
+        self:SetLuaStatusText("CommonUI: UI.Layer.Game Restored")
+    end
+end
+
 return M
