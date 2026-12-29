@@ -54,6 +54,13 @@ Content/Developers/
 *.tmp
 *~
 
+# Keep VRM4U ThirdParty prebuilt assimp libraries required for building
+!Plugins/VRM4U/ThirdParty/assimp/bin/
+!Plugins/VRM4U/ThirdParty/assimp/bin/x64/
+!Plugins/VRM4U/ThirdParty/assimp/bin/x64/*.dll
+!Plugins/VRM4U/ThirdParty/assimp/lib/**/*.lib
+!Plugins/VRM4U/ThirdParty/assimp/lib/**/*.a
+
 # OS files
 .DS_Store
 Thumbs.db
